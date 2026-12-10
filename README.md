@@ -90,6 +90,7 @@ Checks the audit numbers (duplicate records dropped, main/subagent split, inheri
 
 ## Changelog
 
+- **1.3.2**: listing icon (`.claude-plugin/icon.png`).
 - **1.3.1**: the Python runner moved from `bin/` to `scripts/` (claude.ai refuses plugins with files in `bin/`), install from GitHub, a section on what the plugin runs, reads and writes.
 - **1.3.0**: first public release. All text in English. Protected skills moved to `protected-skills.txt`, automatic runs on macOS and Linux (`scripts/run-py.sh`), configurable handoff memo path (`UNWRITTEN_HANDOFF_PATH`, default now `worklog/session-handoff.md`), the hand-off-now command, automated tests.
 - **1.2.x**: effort level rules for protected skills; hooks read their input as UTF-8 (the handoff memo path broke in non-ASCII working folders).

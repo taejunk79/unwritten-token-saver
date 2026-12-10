@@ -1,6 +1,6 @@
 {
   "name": "unwritten-token-saver",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Token saving that keeps accuracy: leaves careful skills such as translation and review untouched, hands only judgment-free runs and searches to cheaper models, audits real usage, and hands sessions off automatically. Adapted from bryanvine/token-saver (MIT).",
   "author": {
     "name": "Unwritten"
