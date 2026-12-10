@@ -83,6 +83,6 @@ When asked where usage goes, look at the real records instead of estimating.
 /unwritten-token-saver:audit --project project-name
 ```
 
-Run directly: `bash "<plugin folder>/bin/run-py.sh" "<this skill folder>/scripts/token_audit.py" --days 7`
+Run directly: `bash "<plugin folder>/scripts/run-py.sh" "<this skill folder>/scripts/token_audit.py" --days 7`
 
 It shows tokens and estimated list-price cost by model, by main conversation versus subagents, by subagent type × model (including delegations that named no model and inherited the main model), and by project, plus the share of input reused from cache and the heaviest sessions. On a subscription plan, read the amounts as **a way to compare where usage went**, not as a bill.

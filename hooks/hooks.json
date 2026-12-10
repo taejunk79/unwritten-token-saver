@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/bin/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/session_handoff.py\""
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/session_handoff.py\""
           }
         ]
       }
@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/bin/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/context_watch.py\""
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/run-py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/context_watch.py\""
           }
         ]
       }

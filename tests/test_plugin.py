@@ -23,7 +23,7 @@ AUDIT = ROOT / "skills" / "token-saver" / "scripts" / "token_audit.py"
 CONTEXT_WATCH = ROOT / "hooks" / "context_watch.py"
 SESSION_HANDOFF = ROOT / "hooks" / "session_handoff.py"
 SESSION_START = ROOT / "hooks" / "session-start.sh"
-RUN_PY = ROOT / "bin" / "run-py.sh"
+RUN_PY = ROOT / "scripts" / "run-py.sh"
 BASH = shutil.which("bash")
 
 

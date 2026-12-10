@@ -16,7 +16,7 @@ It is an adaptation of [bryanvine/token-saver](https://github.com/bryanvine/toke
 - **The whole session handoff feature**: the conversation size watch hook (`hooks/context_watch.py`), the hook that picks the memo up after `/clear` or compaction (`hooks/session_handoff.py`), the hand-off-now command (`commands/handoff.md`) and the handoff memo rules. None of this exists in the original.
 - **Protected skill exception**: keeps the quality rules of the skills listed in `protected-skills.txt`.
 - **Audit extensions**: subagent transcripts counted, main and subagent usage split, a subagent type × model table, an estimate of delegations that inherited the main model, and a main/subagent split per session.
-- **Runner and tests**: `bin/run-py.sh`, which finds the right Python for the operating system, and the automated tests in `tests/`.
+- **Runner and tests**: `scripts/run-py.sh`, which finds the right Python for the operating system, and the automated tests in `tests/`.
 
 ## Differences from the original
 
@@ -29,13 +29,14 @@ It is an adaptation of [bryanvine/token-saver](https://github.com/bryanvine/toke
 
 ## Install
 
-1. Download this repository and keep it in a fixed place (do not delete or move it after installing).
-2. In Claude Code:
-   ```
-   /plugin marketplace add <path to the downloaded folder>
-   /plugin install unwritten-token-saver@unwritten
-   ```
-3. Restart Claude Code.
+In Claude Code:
+```
+/plugin marketplace add taejunk79/unwritten-token-saver
+/plugin install unwritten-token-saver@unwritten
+```
+Then restart Claude Code.
+
+To install from a local copy instead, download this repository, keep it in a fixed place (do not delete or move it after installing), and run `/plugin marketplace add <path to the downloaded folder>` in place of the first line.
 
 If you already installed the original token-saver, remove it first, or the rules will be added twice:
 `/plugin uninstall token-saver@bryanvine`
@@ -44,7 +45,7 @@ If you already installed the original token-saver, remove it first, or the rules
 
 - Python 3 (standard library only)
 - bash (built in on macOS and Linux; Git Bash on Windows)
-- The hooks and the audit command run through `bin/run-py.sh`, which tries `py -3` (Windows), then `python3`, then `python`, so nothing needs changing per OS.
+- The hooks and the audit command run through `scripts/run-py.sh`, which tries `py -3` (Windows), then `python3`, then `python`, so nothing needs changing per OS.
 
 ## Settings
 
@@ -62,6 +63,18 @@ If you already installed the original token-saver, remove it first, or the rules
 - Delegate directly: "run the check script with runner", "find the latest manuscript file with scout"
 - On a subscription plan, the audit's amounts are not a bill. Read them as a way to compare where usage went.
 
+## What it runs, reads and writes
+
+Everything runs locally. The plugin makes no network calls, sends no data anywhere, and needs no account or API key.
+
+- **Session start hook** (`hooks/session-start.sh`): prints the token-saving rules into the session's context at startup, after `/clear` and after compaction. It reads only `protected-skills.txt` and the `UNWRITTEN_HANDOFF_PATH` variable. It writes nothing.
+- **Context watch hook** (`hooks/context_watch.py`, on every prompt): reads the token counts in the last few MB of the current session's transcript file, which Claude Code passes to the hook. It keeps one small state file per session in the system temp folder (`unwritten_ctx_<session id>.txt`, holding a single number). Past the threshold it asks Claude to write the handoff memo.
+- **Handoff pickup hook** (`hooks/session_handoff.py`, after `/clear` or compaction): reads the handoff memo in your working folder, if it is recent, and adds it to the new session. It writes nothing.
+- **Handoff memo**: written by Claude, not by a script, to `worklog/session-handoff.md` in your working folder (or `UNWRITTEN_HANDOFF_PATH`). It stays there until you delete it.
+- **Audit command** (`skills/token-saver/scripts/token_audit.py`): reads your Claude Code transcripts under `~/.claude/projects`, uses only their token counts, models, timestamps, subagent types and project folder names, prints a report and writes nothing.
+- **Python runner** (`scripts/run-py.sh`): finds `py -3`, `python3` or `python` and runs the scripts above with it.
+- **Agents** (`runner`, `scout`): ordinary Claude Code subagents set to Haiku. They use the tools Claude Code gives them, like any subagent.
+
 ## Tests
 
 ```
@@ -77,7 +90,8 @@ Checks the audit numbers (duplicate records dropped, main/subagent split, inheri
 
 ## Changelog
 
-- **1.3.0**: first public release. All text in English. Protected skills moved to `protected-skills.txt`, automatic runs on macOS and Linux (`bin/run-py.sh`), configurable handoff memo path (`UNWRITTEN_HANDOFF_PATH`, default now `worklog/session-handoff.md`), the hand-off-now command, automated tests.
+- **1.3.1**: the Python runner moved from `bin/` to `scripts/` (claude.ai refuses plugins with files in `bin/`), install from GitHub, a section on what the plugin runs, reads and writes.
+- **1.3.0**: first public release. All text in English. Protected skills moved to `protected-skills.txt`, automatic runs on macOS and Linux (`scripts/run-py.sh`), configurable handoff memo path (`UNWRITTEN_HANDOFF_PATH`, default now `worklog/session-handoff.md`), the hand-off-now command, automated tests.
 - **1.2.x**: effort level rules for protected skills; hooks read their input as UTF-8 (the handoff memo path broke in non-ASCII working folders).
 - **1.2.0**: subagent model selection guide, main model switch guidance, 12,000-character limit on loading the handoff memo, subagent type × model table in the audit.
 - **1.1.0**: automatic session handoff.

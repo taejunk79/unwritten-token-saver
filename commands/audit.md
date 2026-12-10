@@ -6,7 +6,7 @@ allowed-tools: "Bash(bash:*)"
 
 ## Token usage audit
 
-!`bash "${CLAUDE_PLUGIN_ROOT}/bin/run-py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/token-saver/scripts/token_audit.py" $ARGUMENTS`
+!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/run-py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/token-saver/scripts/token_audit.py" $ARGUMENTS`
 
 (If you see an error above saying Python could not be found, tell the user they need to install Python 3.)
 
