@@ -1,7 +1,24 @@
+<img src=".claude-plugin/icon.png" alt="" width="96" align="right">
+
 # unwritten-token-saver
 
-A Claude Code plugin that cuts token usage without trading away accuracy.
-It is an adaptation of [bryanvine/token-saver](https://github.com/bryanvine/token-saver) (MIT) by Unwritten.
+Spend fewer Claude Code tokens without cutting corners on careful work.
+
+```
+/plugin marketplace add taejunk79/unwritten-token-saver
+/plugin install unwritten-token-saver@unwritten
+```
+Restart Claude Code afterwards. Needs Python 3 and bash (Git Bash on Windows). More options under [Install](#install).
+
+**Where it saves**
+- Script runs and file searches go to Haiku subagents instead of your main model.
+- Every subagent gets an explicit model, so research and tallying don't quietly inherit the main model.
+- When a session grows past 250k tokens (configurable), Claude writes a handoff memo; after `/clear` the new session picks it up, so you stop paying to carry a huge context.
+- `/unwritten-token-saver:audit` reads your local transcripts and shows where tokens went: by model, main conversation vs subagents, and project.
+
+Skills you list in `protected-skills.txt` keep their own rules: no model downgrades, no skipped checks.
+
+Adapted from [bryanvine/token-saver](https://github.com/bryanvine/token-saver) (MIT) by Unwritten.
 
 ## What it does
 
@@ -29,12 +46,7 @@ It is an adaptation of [bryanvine/token-saver](https://github.com/bryanvine/toke
 
 ## Install
 
-In Claude Code:
-```
-/plugin marketplace add taejunk79/unwritten-token-saver
-/plugin install unwritten-token-saver@unwritten
-```
-Then restart Claude Code.
+In Claude Code, run the two commands at the top of this page, then restart Claude Code.
 
 To install from a local copy instead, download this repository, keep it in a fixed place (do not delete or move it after installing), and run `/plugin marketplace add <path to the downloaded folder>` in place of the first line.
 
