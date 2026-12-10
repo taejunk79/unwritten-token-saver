@@ -1,0 +1,15 @@
+{
+  "name": "unwritten",
+  "description": "Claude Code plugins by Unwritten",
+  "owner": {
+    "name": "Unwritten"
+  },
+  "plugins": [
+    {
+      "name": "unwritten-token-saver",
+      "source": "./",
+      "description": "Accuracy-first token saving, usage audits and automatic session handoff",
+      "category": "productivity"
+    }
+  ]
+}

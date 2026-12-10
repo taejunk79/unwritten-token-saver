@@ -1,0 +1,7 @@
+# Protected skills
+# When one of these skills is in use, its own instructions come before the saving rules.
+# One skill name per line. Lines starting with # and blank lines are ignored.
+# List skills that need full close reading and re-verification, such as translation, review, legal or medical work.
+# Example:
+# my-translation-skill
+# my-review-skill
