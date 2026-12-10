@@ -2,7 +2,11 @@
 description: Audit token usage from your real Claude Code records (by model, main vs. subagent, and project)
 argument-hint: "[--project NAME] [--days N] [--json]"
 allowed-tools: "Bash(bash:*)"
+disable-model-invocation: true
 ---
+
+<!-- Only the user can run this command: its arguments go into a shell line, so Claude must not fill them in.
+     When Claude needs the audit itself, it runs the script through the Bash tool, which asks for permission as usual. -->
 
 ## Token usage audit
 

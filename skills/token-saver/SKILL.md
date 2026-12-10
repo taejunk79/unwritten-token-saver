@@ -85,4 +85,6 @@ When asked where usage goes, look at the real records instead of estimating.
 
 Run directly: `bash "<plugin folder>/scripts/run-py.sh" "<this skill folder>/scripts/token_audit.py" --days 7`
 
+The slash command can only be run by the user, because its arguments go into a shell line. When you need the audit yourself, run the script directly as above through the Bash tool, passing only the options `--days N`, `--project NAME`, `--top N` and `--json`.
+
 It shows tokens and estimated list-price cost by model, by main conversation versus subagents, by subagent type × model (including delegations that named no model and inherited the main model), and by project, plus the share of input reused from cache and the heaviest sessions. On a subscription plan, read the amounts as **a way to compare where usage went**, not as a bill.

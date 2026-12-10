@@ -18,21 +18,52 @@ Based on bryanvine/token-saver (MIT). Changes in the Unwritten edition:
 
 import argparse
 import json
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-# $/MTok (input, output), estimated at list prices. Matched by a substring of the model id; the first match wins.
-# When prices change, only this table needs updating.
-PRICES = [
-    ("fable", 10.0, 50.0),
-    ("opus", 5.0, 25.0),
-    ("sonnet", 3.0, 15.0),
-    ("haiku", 1.0, 5.0),
-]
-CACHE_READ_MULT = 0.1   # relative to the input price
-CACHE_W5M_MULT = 1.25   # 5-minute cache write
+# List prices in $/MTok: (input, output, cache read as a share of input).
+# Source: Anthropic's pricing page (platform.claude.com/docs/en/about-claude/pricing), read 2026-12-10.
+# Keyed by (family, major, minor); minor is None for ids such as claude-opus-4-20250514.
+# Cache writes cost 1.25x (5 minutes) and 2x (1 hour) the input price on every model listed.
+# Batch, fast mode and US-only inference change these prices; the audit cannot see them in the records.
+# When prices change, update this table.
+PRICES = {
+    ("fable", 5, 2): (8.0, 40.0, 0.025),
+    ("mythos", 5, 2): (8.0, 40.0, 0.025),
+    ("fable", 5, 1): (10.0, 50.0, 0.025),
+    ("mythos", 5, 1): (10.0, 50.0, 0.025),
+    ("fable", 5, None): (10.0, 50.0, 0.1),
+    ("mythos", 5, None): (10.0, 50.0, 0.1),
+    ("opus", 5, 5): (4.0, 20.0, 0.05),
+    ("opus", 5, None): (5.0, 25.0, 0.1),
+    ("opus", 4, 8): (5.0, 25.0, 0.1),
+    ("opus", 4, 7): (5.0, 25.0, 0.1),
+    ("opus", 4, 6): (5.0, 25.0, 0.1),
+    ("opus", 4, 5): (5.0, 25.0, 0.1),
+    ("opus", 4, 1): (15.0, 75.0, 0.1),
+    ("opus", 4, None): (15.0, 75.0, 0.1),
+    ("sonnet", 5, 5): (2.0, 10.0, 0.05),
+    ("sonnet", 5, None): (2.0, 10.0, 0.1),
+    ("sonnet", 4, 6): (3.0, 15.0, 0.1),
+    ("sonnet", 4, 5): (3.0, 15.0, 0.1),
+    ("sonnet", 4, None): (3.0, 15.0, 0.1),
+    ("haiku", 5, 5): (0.10, 0.50, 0.1),
+    ("haiku", 4, 5): (1.0, 5.0, 0.1),
+}
+# Haiku 5.5 charges more for a request whose prompt (input + cache reads + cache writes) is over 100,000 tokens.
+LONG_PROMPT_PRICES = {("haiku", 5, 5): (100_000, (0.50, 2.50, 0.1))}
+LONG_SUFFIX = " (prompt >100k)"
+# A model the table does not list is priced like the newest model of its family (or the newest Opus)
+# and named in the report, so the estimate is never silently wrong.
+FALLBACK = {
+    "fable": ("fable", 5, 2), "mythos": ("mythos", 5, 2), "opus": ("opus", 5, 5),
+    "sonnet": ("sonnet", 5, 5), "haiku": ("haiku", 5, 5),
+}
+CACHE_W5M_MULT = 1.25   # 5-minute cache write, relative to the input price
 CACHE_W1H_MULT = 2.0    # 1-hour cache write
+MODEL_RE = re.compile(r"(fable|mythos|opus|sonnet|haiku)-(\d{1,2})(?:-(\d{1,2})(?!\d))?(?!\d)")
 
 
 def setup_stdout():
@@ -43,12 +74,43 @@ def setup_stdout():
             pass
 
 
+def model_key(model):
+    """(family, major, minor) parsed from a model id, or None."""
+    m = MODEL_RE.search((model or "").lower())
+    if not m:
+        return None
+    return m.group(1), int(m.group(2)), (int(m.group(3)) if m.group(3) else None)
+
+
 def price_for(model):
-    m = (model or "").lower()
-    for key, inp, out in PRICES:
-        if key in m:
-            return inp, out
-    return 5.0, 25.0  # unknown model: assume opus-class pricing
+    """Return (input, output, cache read share, listed). listed is False for a model not in PRICES."""
+    name = model or ""
+    long_prompt = name.endswith(LONG_SUFFIX)
+    if long_prompt:
+        name = name[: -len(LONG_SUFFIX)]
+    key = model_key(name)
+    if key in PRICES:
+        if long_prompt and key in LONG_PROMPT_PRICES:
+            return (*LONG_PROMPT_PRICES[key][1], True)
+        return (*PRICES[key], True)
+    fam = re.search(r"fable|mythos|opus|sonnet|haiku", name.lower())
+    fallback = FALLBACK[fam.group(0) if fam else "opus"]
+    return (*PRICES[fallback], False)
+
+
+def priced_model_name(model, usage):
+    """Model name used for grouping: Haiku 5.5 requests over its prompt threshold are kept apart."""
+    key = model_key(model)
+    if key in LONG_PROMPT_PRICES:
+        prompt = (num(usage.get("input_tokens")) + num(usage.get("cache_read_input_tokens"))
+                  + num(usage.get("cache_creation_input_tokens")))
+        if prompt > LONG_PROMPT_PRICES[key][0]:
+            return model + LONG_SUFFIX
+    return model
+
+
+def num(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
 
 
 def new_bucket():
@@ -56,16 +118,17 @@ def new_bucket():
 
 
 def add_usage(bucket, usage):
-    cc = usage.get("cache_creation") or {}
+    cc = usage.get("cache_creation")
+    cc = cc if isinstance(cc, dict) else {}
     w5 = cc.get("ephemeral_5m_input_tokens")
     w1 = cc.get("ephemeral_1h_input_tokens")
     if w5 is None and w1 is None:
-        w5, w1 = usage.get("cache_creation_input_tokens", 0) or 0, 0
-    bucket["input"] += usage.get("input_tokens", 0) or 0
-    bucket["output"] += usage.get("output_tokens", 0) or 0
-    bucket["cache_read"] += usage.get("cache_read_input_tokens", 0) or 0
-    bucket["cache_w5m"] += w5 or 0
-    bucket["cache_w1h"] += w1 or 0
+        w5, w1 = usage.get("cache_creation_input_tokens"), 0
+    bucket["input"] += num(usage.get("input_tokens"))
+    bucket["output"] += num(usage.get("output_tokens"))
+    bucket["cache_read"] += num(usage.get("cache_read_input_tokens"))
+    bucket["cache_w5m"] += num(w5)
+    bucket["cache_w1h"] += num(w1)
     bucket["requests"] += 1
 
 
@@ -75,18 +138,18 @@ def merge(dst, src):
 
 
 def cost_of(bucket, model):
-    inp, out = price_for(model)
+    inp, out, cache_read_mult, _ = price_for(model)
     return (
         bucket["input"] / 1e6 * inp
         + bucket["output"] / 1e6 * out
-        + bucket["cache_read"] / 1e6 * inp * CACHE_READ_MULT
+        + bucket["cache_read"] / 1e6 * inp * cache_read_mult
         + bucket["cache_w5m"] / 1e6 * inp * CACHE_W5M_MULT
         + bucket["cache_w1h"] / 1e6 * inp * CACHE_W1H_MULT
     )
 
 
 def nocache_cost_of(bucket, model):
-    inp, out = price_for(model)
+    inp, out, _, _ = price_for(model)
     total_in = bucket["input"] + bucket["cache_read"] + bucket["cache_w5m"] + bucket["cache_w1h"]
     return total_in / 1e6 * inp + bucket["output"] / 1e6 * out
 
@@ -133,7 +196,15 @@ def scan(claude_dir, project_filter, since):
     if not projects_dir.is_dir():
         sys.exit(f"error: folder {projects_dir} not found (check --claude-dir)")
     files = 0
-    for path in sorted(projects_dir.rglob("*.jsonl")):
+    skipped = 0
+    # One request can be recorded more than once: while streaming, and when a record is copied into
+    # another transcript (a resumed session or a forked subagent, for example). Keep one record per
+    # message id across all files: the one with the most output, and on a tie the first file read.
+    # Main transcripts are read before subagent transcripts, so a copy is credited to the main one.
+    seen = {}   # key -> (output_tokens, model, usage, file context)
+    paths = sorted(projects_dir.rglob("*.jsonl"),
+                   key=lambda p: (len(p.relative_to(projects_dir).parts) > 2, str(p)))
+    for path in paths:
         project, session, kind = classify(path, projects_dir)
         if project_filter and project_filter.lower() not in project.lower():
             continue
@@ -143,49 +214,59 @@ def scan(claude_dir, project_filter, since):
         except OSError:
             continue
         files += 1
-        seen = {}  # message.id -> (output_tokens, model, usage): drop duplicate records written while streaming
+        skey = f"{project}/{session}"
+        ctx = {"kind": kind, "project": project, "skey": skey,
+               "akey": agent_meta(path) if kind == "subagent" else None}
+        records = 0
         try:
             with open(path, encoding="utf-8", errors="replace") as fh:
-                for line in fh:
+                for lineno, line in enumerate(fh, 1):
                     try:
                         rec = json.loads(line)
                     except json.JSONDecodeError:
                         continue
-                    if rec.get("type") != "assistant":
+                    if not isinstance(rec, dict) or rec.get("type") != "assistant":
                         continue
-                    msg = rec.get("message") or {}
-                    usage = msg.get("usage")
-                    if not usage:
+                    msg = rec.get("message")
+                    usage = msg.get("usage") if isinstance(msg, dict) else None
+                    if not isinstance(usage, dict) or not usage:
+                        if isinstance(msg, dict) and "usage" in msg:
+                            skipped += 1
                         continue
                     if since:
                         ts = rec.get("timestamp")
-                        if ts:
+                        if isinstance(ts, str):
                             try:
                                 if datetime.fromisoformat(ts.replace("Z", "+00:00")) < since:
                                     continue
                             except ValueError:
                                 pass
+                    model = msg.get("model") if isinstance(msg.get("model"), str) else "unknown"
                     mid = msg.get("id") or rec.get("uuid")
-                    out = usage.get("output_tokens", 0) or 0
-                    prev = seen.get(mid)
-                    if prev is None or out >= prev[0]:
-                        seen[mid] = (out, msg.get("model") or "unknown", usage)
+                    # A record with no id can't be matched with another, so it counts on its own.
+                    key = mid if isinstance(mid, str) and mid else f"{path}#{lineno}"
+                    out = num(usage.get("output_tokens"))
+                    records += 1
+                    prev = seen.get(key)
+                    if prev is None or out > prev[0]:
+                        seen[key] = (out, model, usage, ctx)
         except OSError:
             continue
-        skey = f"{project}/{session}"
-        tables = [(by_model, None), (by_kind, kind), (by_project, project), (by_session, skey),
+        if kind == "subagent" and records:
+            agent_runs[ctx["akey"]] = agent_runs.get(ctx["akey"], 0) + 1
+    for _, model, usage, ctx in seen.values():
+        if model == "<synthetic>":
+            continue
+        model = priced_model_name(model, usage)
+        skey, kind = ctx["skey"], ctx["kind"]
+        tables = [(by_model, None), (by_kind, kind), (by_project, ctx["project"]), (by_session, skey),
                   (by_session_kind, (skey, kind))]
-        if kind == "subagent":
-            akey = agent_meta(path)
-            tables.append((by_agent, akey))
-            if seen:
-                agent_runs[akey] = agent_runs.get(akey, 0) + 1
-        for _, model, usage in seen.values():
-            if model == "<synthetic>":
-                continue
-            for table, key in tables:
-                add_usage(table.setdefault(model if key is None else key, {}).setdefault(model, new_bucket()), usage)
-    extra = {"by_agent": by_agent, "by_session_kind": by_session_kind, "agent_runs": agent_runs}
+        if ctx["akey"] is not None:
+            tables.append((by_agent, ctx["akey"]))
+        for table, key in tables:
+            add_usage(table.setdefault(model if key is None else key, {}).setdefault(model, new_bucket()), usage)
+    extra = {"by_agent": by_agent, "by_session_kind": by_session_kind, "agent_runs": agent_runs,
+             "skipped": skipped}
     return by_model, by_kind, by_project, by_session, files, extra
 
 
@@ -233,6 +314,8 @@ def main():
     reused = tot["cache_read"] / total_input if total_input else 0.0
     grand = total_tokens(tot)
 
+    unlisted = sorted(m for m in models_flat if not price_for(m)[3])
+
     def ranked(table):
         return sorted(table.items(), key=lambda kv: -table_cost(kv[1]))
 
@@ -242,6 +325,8 @@ def main():
                         "models": sorted(v)} for k, v in ranked(table)}
         print(json.dumps({
             "files_scanned": files,
+            "unlisted_price_models": unlisted,
+            "records_skipped": extra["skipped"],
             "totals": tot,
             "reused_input_share": round(reused, 4),
             "estimated_cost_usd": round(total_cost, 2),
@@ -271,6 +356,11 @@ def main():
         wr = b["cache_w5m"] + b["cache_w1h"]
         print(f"{m[:23]:<24}{b['requests']:>9}{fmt_tok(b['input']):>9}{fmt_tok(b['output']):>9}"
               f"{fmt_tok(b['cache_read']):>10}{fmt_tok(wr):>10}{'$' + format(cost_of(b, m), '.2f'):>11}")
+
+    if unlisted:
+        print(f"  Not on the price list, priced like the newest model of the same family: {', '.join(unlisted)}")
+    if extra["skipped"]:
+        print(f"  Skipped {extra['skipped']} records whose usage could not be read")
 
     print()
     labels = {"main": "main", "subagent": "subagents"}

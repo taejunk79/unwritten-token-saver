@@ -41,8 +41,9 @@ RULES=$(cat <<'EOF'
 8. Main model: if work in (1) to (4) of rule 2 has to happen in the main conversation and the main model is not Fable, say in one line before starting: "This would be better with Fable: <reason>" (the user switches with /model). If only more depth is needed, suggest raising the effort level first. The cache is per model, so switching in the middle of a long conversation re-reads it all without cache. If the conversation is already long, hand just that judgment to a model: fable agent, or suggest writing the handoff memo and switching after /clear. Do not put off a switch that quality needs. When that work is done, say it is fine to go back to Opus.
 
 When the user runs /unwritten-token-saver:handoff, write the handoff memo now, whatever the conversation size.
-When asked where usage goes, run /unwritten-token-saver:audit (use the real records, do not estimate).
+When asked where usage goes, use the real records, do not estimate: suggest the user run /unwritten-token-saver:audit, or run bash "@@ROOT@@/scripts/run-py.sh" "@@ROOT@@/skills/token-saver/scripts/token_audit.py" (options: --days N, --project NAME, --top N, --json) with the Bash tool.
 </token-saver-mode>
 EOF
 )
-printf '%s\n' "${RULES//@@HANDOFF@@/$HANDOFF}"
+RULES="${RULES//@@HANDOFF@@/$HANDOFF}"
+printf '%s\n' "${RULES//@@ROOT@@/$ROOT}"
