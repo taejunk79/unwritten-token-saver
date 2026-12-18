@@ -21,7 +21,7 @@ Token saving mode. Never trade accuracy for tokens. A shortcut that forces the w
 When using a protected skill (${LIST}), that skill's instructions come first.
 EOF2
 RULES=$(cat <<'EOF'
-- Launch that skill's writing, close-reading, review, read-through and judging agents with the model the skill names. If it names none, leave model empty so it inherits. Never downgrade them to haiku or sonnet, and never hand them to scout or runner.
+- Launch that skill's writing, close-reading, review, read-through and judging agents with the model the skill names. If it names none, leave model empty so it inherits only when the main model is Opus or Fable; when it is Sonnet or Haiku, set model: opus. Never downgrade them to haiku or sonnet, and never hand them to scout or runner.
 - The same goes for those agents' effort level. Pass only the values the skill sets as call arguments (writing them in the prompt does not apply them) and let the rest inherit. If the user sets a model or effort for a task or stage, that value comes first: record the date, scope and value in the worklog and the handoff memo (unless the task says not to change files), and use it from the next agent you launch. "One step up/down" with no model named means effort, and if the current value or the next stage is unclear, ask. The saving rule "retry one model tier up" does not apply to these agents.
 - Full close reading, a fresh agent per stage, re-reading per round and re-verification after changes are not waste. Do not skip them because "it was already read".
 - Never shorten or summarize issue lists, review sheets, verdict lists or reports.

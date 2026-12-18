@@ -104,6 +104,7 @@ Checks the audit numbers (duplicate records dropped, main/subagent split, inheri
 
 ## Changelog
 
+- **1.3.4**: when a protected skill names no model, its agents inherit only from an Opus or Fable main model; with a Sonnet or Haiku main model they are launched on opus.
 - **1.3.3**: prices by model version from Anthropic's pricing page, with each model's cache read rate and Haiku 5.5's long-prompt price, and unlisted models named in the report; requests copied between transcripts counted once; malformed records skipped instead of stopping the audit; the Python runner skips a broken Python; invalid thresholds fall back to the defaults; the state file moved to a per-user folder; the handoff memo is read only up to its limit and passed on as notes; only the user can run the audit command.
 - **1.3.2**: listing icon (`.claude-plugin/icon.png`).
 - **1.3.1**: the Python runner moved from `bin/` to `scripts/` (claude.ai refuses plugins with files in `bin/`), install from GitHub, a section on what the plugin runs, reads and writes.
